@@ -1,0 +1,16 @@
+postgresdbt:
+  outputs:
+    dev:
+      dbname: testdb
+      host: postgres
+      pass: password
+      port: 5432
+      schema: analytics
+      threads: 1
+      type: postgres
+      user: postgres
+  target: dev
+  config:
+    send_anonymous_usage_stats: False
+    use_colors: True
+    log-path: /tmp/dbt_logs

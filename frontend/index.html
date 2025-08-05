@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trino Query Interface</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .main-content {
+            padding: 30px;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .source-selector, .query-builder {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+        }
+
+        .source-selector h3, .query-builder h3 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+        }
+
+        .source-option {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .source-option:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .source-option.active {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .source-option input[type="radio"] {
+            margin-right: 15px;
+            scale: 1.5;
+        }
+
+        .source-info {
+            flex: 1;
+        }
+
+        .source-info h4 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .source-info p {
+            color: #6c757d;
+            font-size: 0.9rem;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-left: 10px;
+        }
+
+        .status-online {
+            background: #28a745;
+            box-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+        }
+
+        .status-offline {
+            background: #dc3545;
+        }
+
+        .query-templates {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .template-btn {
+            padding: 12px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .template-btn:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+
+        .query-section {
+            margin-top: 30px;
+        }
+
+        .query-editor {
+            width: 100%;
+            min-height: 200px;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            background: #f8f9fa;
+        }
+
+        .query-editor:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+        }
+
+        .execute-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 20px 0;
+        }
+
+        .execute-btn {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .execute-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        }
+
+        .execute-btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .query-info {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+
+        .results-section {
+            margin-top: 30px;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .results-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .results-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .results-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #f5c6cb;
+            margin: 20px 0;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #c3e6cb;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Trino Query Interface</h1>
+            <p>Test queries across PostgreSQL and Snowflake seamlessly</p>
+        </div>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <div class="source-selector">
+                    <h3>📊 Data Source Selection</h3>
+                    
+                    <div class="source-option active" onclick="selectSource('postgresql')">
+                        <input type="radio" name="source" value="postgresql" id="postgres" checked>
+                        <div class="source-info">
+                            <h4>PostgreSQL (Local)</h4>
+                            <p>Local test database with sample sales data</p>
+                        </div>
+                        <div class="status-indicator status-online"></div>
+                    </div>
+
+                    <div class="source-option" onclick="selectSource('snowflake')">
+                        <input type="radio" name="source" value="snowflake" id="snowflake">
+                        <div class="source-info">
+                            <h4>Snowflake (Cloud)</h4>
+                            <p>Cloud data warehouse for scalable analytics</p>
+                        </div>
+                        <div class="status-indicator status-offline" id="snowflake-status"></div>
+                    </div>
+
+                    <div class="source-option" onclick="selectSource('cross-db')">
+                        <input type="radio" name="source" value="cross-db" id="crossdb">
+                        <div class="source-info">
+                            <h4>Cross-Database Query</h4>
+                            <p>Query both sources simultaneously</p>
+                        </div>
+                        <div class="status-indicator status-online"></div>
+                    </div>
+                </div>
+
+                <div class="query-builder">
+                    <h3>⚡ Quick Query Templates</h3>
+                    
+                    <div class="query-templates">
+                        <button class="template-btn" onclick="loadTemplate('basic-select')">
+                            Basic Sales Query
+                        </button>
+                        <button class="template-btn" onclick="loadTemplate('aggregation')">
+                            Sales by Category
+                        </button>
+                        <button class="template-btn" onclick="loadTemplate('window-function')">
+                            Top Products by Region
+                        </button>
+                        <button class="template-btn" onclick="loadTemplate('date-analysis')">
+                            Monthly Trends
+                        </button>
+                        <button class="template-btn" onclick="loadTemplate('cross-database')">
+                            Compare Both DBs
+                        </button>
+                        <button class="template-btn" onclick="loadTemplate('performance-test')">
+                            Performance Test
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="query-section">
+                <h3>✏️ SQL Query Editor</h3>
+                <textarea 
+                    class="query-editor" 
+                    id="queryEditor" 
+                    placeholder="Enter your SQL query here... The query will automatically adapt based on your selected data source.">SELECT * FROM sales LIMIT 10;</textarea>
+                
+                <div class="execute-section">
+                    <button class="execute-btn" onclick="executeQuery()" id="executeBtn">
+                        🚀 Execute Query
+                    </button>
+                    <div class="query-info">
+                        <span>Target: <strong id="currentTarget">postgresql.testdb</strong></span>
+                        <span>Status: <strong id="connectionStatus">Ready</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-section" id="resultsSection" style="display: none;">
+                <div class="results-header">
+                    <h3>📈 Query Results</h3>
+                    <div class="query-info">
+                        <span>Execution Time: <strong id="executionTime">--</strong></span>
+                        <span>Rows: <strong id="rowCount">--</strong></span>
+                    </div>
+                </div>
+                <div id="resultsContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSource = 'postgresql';
+        
+        const queryTemplates = {
+            'basic-select': 'SELECT * FROM {table} LIMIT 10',
+            'aggregation': 'SELECT category, COUNT(*) as item_count, SUM(total_amount) as total_sales\nFROM {table}\nGROUP BY category\nORDER BY total_sales DESC',
+            'window-function': 'SELECT product_name, total_amount, region,\n       ROW_NUMBER() OVER (PARTITION BY region ORDER BY total_amount DESC) as rank_in_region\nFROM {table}\nORDER BY region, rank_in_region',
+            'date-analysis': 'SELECT DATE_TRUNC(\'month\', sale_date) as month,\n       region,\n       SUM(total_amount) as monthly_sales\nFROM {table}\nGROUP BY DATE_TRUNC(\'month\', sale_date), region\nORDER BY month, region',
+            'cross-database': 'SELECT \'PostgreSQL\' as source, COUNT(*) as record_count, SUM(total_amount) as total_sales\nFROM postgresql.public.sales\nUNION ALL\nSELECT \'Snowflake\' as source, COUNT(*) as record_count, SUM(total_amount) as total_sales\nFROM snowflake.trino.sales',
+            'performance-test': 'EXPLAIN (TYPE DISTRIBUTED, FORMAT TEXT)\nSELECT category, AVG(total_amount) as avg_sale, COUNT(*) as transaction_count\nFROM {table}\nWHERE sale_date >= DATE \'2024-01-01\'\nGROUP BY category\nHAVING COUNT(*) > 1\nORDER BY avg_sale DESC'
+        };
+
+        function selectSource(source) {
+            currentSource = source;
+            
+            // Update radio buttons
+            document.querySelectorAll('input[name="source"]').forEach(radio => {
+                radio.checked = radio.value === source;
+            });
+            
+            // Update visual selection
+            document.querySelectorAll('.source-option').forEach(option => {
+                option.classList.remove('active');
+            });
+            event.currentTarget.classList.add('active');
+            
+            // Update target display
+            const targetMap = {
+                'postgresql': 'postgresql.public',
+                'snowflake': 'snowflake.trino',
+                'cross-db': 'Cross-Database Query'
+            };
+            
+            document.getElementById('currentTarget').textContent = targetMap[source];
+            
+            // Update query if it's a template
+            updateQueryForSource();
+        }
+
+        function loadTemplate(templateKey) {
+            const template = queryTemplates[templateKey];
+            if (template) {
+                document.getElementById('queryEditor').value = template;
+                updateQueryForSource();
+            }
+        }
+
+        function updateQueryForSource() {
+            const query = document.getElementById('queryEditor').value;
+            
+            if (currentSource === 'cross-db') {
+                // Don't modify cross-database queries - they have explicit table names
+                return;
+            }
+            
+            const tableMap = {
+                'postgresql': 'postgresql.public.sales',
+                'snowflake': 'snowflake.trino.sales'
+            };
+            
+            // Only replace {table} for single-database queries
+            if (query.includes('{table}')) {
+                const updatedQuery = query.replace(/{table}/g, tableMap[currentSource]);
+                document.getElementById('queryEditor').value = updatedQuery;
+            }
+        }
+
+        function executeQuery() {
+            let query = document.getElementById('queryEditor').value.trim();
+            if (!query) {
+                alert('Please enter a SQL query');
+                return;
+            }
+
+            // Remove trailing semicolon as Trino doesn't like it in API calls
+            query = query.replace(/;+$/, '');
+
+            showLoading();
+            
+            // Make actual API call to Python backend
+            fetch('http://localhost:5000/api/query', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    query: query,
+                    source: currentSource
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showRealResults(data);
+                } else {
+                    showError(data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Failed to connect to API backend. Make sure the Python API is running on http://localhost:5000');
+            });
+        }
+
+        function showLoading() {
+            const resultsSection = document.getElementById('resultsSection');
+            const resultsContent = document.getElementById('resultsContent');
+            
+            resultsSection.style.display = 'block';
+            resultsContent.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Executing query on ${currentSource}...</p>
+                </div>
+            `;
+            
+            document.getElementById('executeBtn').disabled = true;
+            document.getElementById('connectionStatus').textContent = 'Executing...';
+        }
+
+        function showRealResults(data) {
+            const resultsContent = document.getElementById('resultsContent');
+            
+            // Create results table from real data
+            let tableHTML = '<table class="results-table"><thead><tr>';
+            
+            if (data.columns && data.columns.length > 0) {
+                data.columns.forEach(column => {
+                    tableHTML += `<th>${column}</th>`;
+                });
+                tableHTML += '</tr></thead><tbody>';
+                
+                data.data.forEach(row => {
+                    tableHTML += '<tr>';
+                    data.columns.forEach(column => {
+                        const value = row[column] !== null && row[column] !== undefined ? row[column] : '';
+                        tableHTML += `<td>${value}</td>`;
+                    });
+                    tableHTML += '</tr>';
+                });
+                tableHTML += '</tbody></table>';
+            } else {
+                tableHTML = '<p>No data returned from query.</p>';
+            }
+
+            resultsContent.innerHTML = tableHTML;
+            
+            // Update stats with real data
+            document.getElementById('executionTime').textContent = `${data.execution_time}s`;
+            document.getElementById('rowCount').textContent = data.row_count;
+            
+            // Reset button
+            document.getElementById('executeBtn').disabled = false;
+            document.getElementById('connectionStatus').textContent = 'Ready';
+            
+            // Show success message
+            const successMsg = document.createElement('div');
+            successMsg.className = 'success';
+            successMsg.textContent = `✅ Query executed successfully on ${data.source} - ${data.row_count} rows returned`;
+            resultsContent.insertBefore(successMsg, resultsContent.firstChild);
+        }
+
+        function showError(errorMessage) {
+            const resultsContent = document.getElementById('resultsContent');
+            
+            resultsContent.innerHTML = `
+                <div class="error">
+                    <h4>❌ Query Failed</h4>
+                    <p>${errorMessage}</p>
+                </div>
+            `;
+            
+            // Reset button
+            document.getElementById('executeBtn').disabled = false;
+            document.getElementById('connectionStatus').textContent = 'Error';
+            document.getElementById('executionTime').textContent = '--';
+            document.getElementById('rowCount').textContent = '--';
+        }
+
+        // Check connection status on page load
+        function checkConnectionStatus() {
+            // Test API backend connection
+            fetch('http://localhost:5000/api/health')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'healthy') {
+                        document.getElementById('connectionStatus').textContent = 'Ready';
+                        
+                        // Test Snowflake connection specifically
+                        return fetch('http://localhost:5000/api/test-connection/snowflake', {
+                            method: 'POST'
+                        });
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.success) {
+                        document.getElementById('snowflake-status').className = 'status-indicator status-online';
+                    } else {
+                        document.getElementById('snowflake-status').className = 'status-indicator status-offline';
+                    }
+                })
+                .catch(error => {
+                    console.error('Connection check failed:', error);
+                    document.getElementById('connectionStatus').textContent = 'API Offline';
+                });
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            loadTemplate('basic-select');
+            checkConnectionStatus();
+        });
+    </script>
+</body>
+</html>

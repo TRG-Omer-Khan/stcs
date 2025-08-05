@@ -1,0 +1,427 @@
+# =================================================================
+# FILE: docker-compose.yml
+# =================================================================
+# This is the final, comprehensive Docker Compose file.
+# It includes all of your platform services and integrates the
+# official, production-ready Airflow setup.
+# =================================================================
+
+# We are defining the version of the Airflow image to use here for consistency.
+x-airflow-image: &airflow-image airflow-deps:2.10.5
+# Common environment variables for all Airflow services
+x-airflow-common-environment: &airflow-common-environment
+  AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow_user:airflow_pass@postgresql:5432/airflow_db
+  AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow_user:airflow_pass@postgresql:5432/airflow_db
+  AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/1
+  AIRFLOW__CORE__FERNET_KEY: 'JLr357KpITeCdFAMGZmKxEm0kMnHueVtUKqKx14lrFE='
+  AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+  AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+  AIRFLOW__WEBSERVER__SECRET_KEY: 'your_secret_key_here'
+  AIRFLOW__WEBSERVER__BASE_URL: http://localhost:8081
+  AIRFLOW__API__AUTH_BACKEND: "airflow.api.auth.backend.basic_auth"
+  # Install custom providers using the official method
+  #_PIP_ADDITIONAL_REQUIREMENTS: apache-airflow-providers-postgres openmetadata-ingestion[postgres]==1.8.1 protobuf==3.20.3
+
+x-openmetadata-common: &openmetadata-common
+  DB_DRIVER_CLASS: org.postgresql.Driver
+  DB_SCHEME: postgresql
+  DB_HOST: postgresql  # Use the correct container name
+  DB_PORT: 5432               # Use the correct PostgreSQL port
+  DB_USER: openmetadata_user
+  DB_USER_PASSWORD: openmetadata_password
+  DB_DATABASE: openmetadata_db
+
+# Shared volumes for data persistence
+volumes:
+  postgres_data:
+  elasticsearch_data:
+  ingestion-volume-dag-airflow:
+  ingestion-volume-dags:
+  ingestion-volume-tmp:
+
+# Shared network for all services
+networks:
+  app_net:
+    ipam:
+      driver: default
+      config:
+        - subnet: "172.16.240.0/24"
+
+services:
+  # ============================================================================
+  # CORE INFRASTRUCTURE SERVICES (Always Running)
+  # ============================================================================
+
+  # Shared PostgreSQL instance for all services
+  postgresql:
+    container_name: shared_postgresql
+    image: postgres:13
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-data:/docker-entrypoint-initdb.d
+      - ./postgres-config/postgresql.conf:/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - app_net
+  # Shared Elasticsearch for OpenMetadata
+  elasticsearch:
+    container_name: shared_elasticsearch
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.4
+    environment:
+      - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms1024m -Xmx1024m
+      - xpack.security.enabled=false
+    networks:
+      - app_net
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    healthcheck:
+      test: "curl -s http://localhost:9200/_cluster/health?pretty | grep status | grep -qE 'green|yellow' || exit 1"
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+  # Trino Query Engine
+  trino:
+    image: trinodb/trino:latest
+    container_name: trino-coordinator
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./trino-config:/etc/trino
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/v1/info || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis for Airflow CeleryExecutor
+  redis:
+    container_name: redis
+    image: redis:latest
+    restart: always
+    ports:
+      - "6379:6379"
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================================
+  # DATA PLATFORM SERVICES
+  # ============================================================================
+
+  # Cube.js Analytics Platform
+  cube:
+    image: cubejs/cube:latest
+    container_name: cube-core
+    ports:
+      - "4000:4000"      # Cube API
+      - "3001:3001"      # Cube Dev Dashboard
+      - "15432:15432"    # SQL API port
+    environment:
+      - CUBEJS_DEV_MODE=true
+      - CUBEJS_API_SECRET=your-secret-key-change-in-production
+      - CUBEJS_DB_TYPE=trino
+      - CUBEJS_DB_HOST=trino-coordinator
+      - CUBEJS_DB_PORT=8080
+      - CUBEJS_DB_USER=admin
+      - CUBEJS_DB_PRESTO_CATALOG=postgresql
+      - CUBEJS_DB_NAME=public
+      - NODE_ENV=development
+      - NETWORK_MODE=host
+    volumes:
+    - ./model:/cube/conf/model
+    - ./cube.js:/cube/conf/cube.js
+    depends_on:
+      trino:
+        condition: service_healthy
+    networks:
+      - app_net
+    
+  # Trino API Service
+  trino-api:
+    build: ./api
+    container_name: trino-api
+    ports:
+      - "5000:5000"
+    environment:
+      - TRINO_HOST=trino-coordinator
+      - TRINO_PORT=8080
+      - TRINO_USER=admin
+    depends_on:
+      trino:
+        condition: service_healthy
+    networks:
+      - app_net
+    volumes:
+      - ./api:/app
+
+  # Trino Frontend
+  trino-frontend:
+    image: nginx:alpine
+    container_name: trino-frontend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+    depends_on:
+      - trino
+    networks:
+      - app_net
+
+  # DBT for data transformation
+  dbt:
+    image: ghcr.io/dbt-labs/dbt-postgres:1.9.0
+    container_name: dbt
+    depends_on:
+      - postgresql
+    volumes:
+      - ./dbt:/dbt
+    working_dir: /dbt
+    environment:
+      DBT_PROFILES_DIR: /dbt
+    entrypoint: ["tail", "-f", "/dev/null"]
+    networks:
+      - app_net
+
+  # Trino CLI (for debugging)
+  trino-cli:
+    image: trinodb/trino:latest
+    container_name: trino-cli
+    depends_on:
+      trino:
+        condition: service_healthy
+    entrypoint: ["tail", "-f", "/dev/null"]
+    networks:
+      - app_net
+
+  # ============================================================================
+  # OPENMETADATA SERVICES
+  # ============================================================================
+  
+  # OpenMetadata Migration Service
+  execute-migrate-all:
+    container_name: execute_migrate_all
+    image: docker.getcollate.io/openmetadata/server:1.8.1
+    command: "./bootstrap/openmetadata-ops.sh migrate"
+    environment:
+      <<: *openmetadata-common
+      ELASTICSEARCH_HOST: elasticsearch
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      postgresql:
+        condition: service_healthy
+    networks:
+      - app_net
+
+  # OpenMetadata Server
+  openmetadata-server:
+    container_name: openmetadata_server
+    restart: always
+    image: docker.getcollate.io/openmetadata/server:1.8.1
+    environment:
+      <<: *openmetadata-common
+      ELASTICSEARCH_HOST: elasticsearch
+      PIPELINE_SERVICE_CLIENT_ENDPOINT: http://airflow-webserver:8080
+      PIPELINE_SERVICE_CLIENT_AUTHENTICATION_TYPE: basic
+      PIPELINE_SERVICE_CLIENT_USERNAME: airflow
+      PIPELINE_SERVICE_CLIENT_PASSWORD: airflow
+    expose:
+      - 8585
+      - 8586
+    ports:
+      - "8585:8585"
+      - "8586:8586"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      postgresql:
+        condition: service_healthy
+      execute-migrate-all:
+        condition: service_completed_successfully
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8586/healthcheck"]
+
+  # OpenMetadata Ingestion Service
+  ingestion:
+    container_name: openmetadata_ingestion
+    image: docker.getcollate.io/openmetadata/ingestion:1.8.1
+    depends_on:
+      elasticsearch:
+        condition: service_started
+      postgresql:
+        condition: service_started
+      openmetadata-server:
+        condition: service_started
+    environment:
+      <<: *openmetadata-common
+    entrypoint: /bin/bash
+    command:
+      - "/opt/airflow/ingestion_dependency.sh"
+    expose:
+      - 8080
+    ports:
+      - "8082:8080"
+    networks:
+      - app_net
+    volumes:
+      - ingestion-volume-dag-airflow:/opt/airflow/dag_generated_configs
+      - ingestion-volume-dags:/opt/airflow/dags
+      - ingestion-volume-tmp:/tmp
+
+  # ============================================================================
+  # AI/NATURAL LANGUAGE SERVICES
+  # ============================================================================
+  
+  # Natural Language Service
+  nl-service:
+    build: ./nl-service
+    container_name: nl-service
+    ports:
+      - "6001:6000"
+    restart: unless-stopped
+    networks:
+      - app_net
+
+  # Chat UI
+  chat-ui:
+    image: nginx:alpine
+    container_name: chat-ui
+    ports:
+      - "7000:80"
+    volumes:
+      - ./chat-ui:/usr/share/nginx/html
+    depends_on:
+      - nl-service  
+    networks:
+      - app_net
+
+  # ============================================================================
+  # ORCHESTRATION SERVICES (Official Airflow Setup)
+  # ============================================================================
+
+  # This service runs the Airflow webserver
+  airflow-init:
+    image: *airflow-image
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    environment:
+      <<: *airflow-common-environment
+    command: db init
+    restart: "no"
+    networks:
+      - app_net
+  airflow-webserver:
+    image: *airflow-image
+    container_name: airflow-webserver
+    restart: always
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *airflow-common-environment
+      _AIRFLOW_WWW_USER_CREATE: 'true'
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+      AIRFLOW_CONN_OPENMETADATA_DEFAULT: '{{ var.value.AIRFLOW_CONN_OPENMETADATA_DEFAULT }}'
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./dbt/postgresdbt:/dbt
+    ports:
+      - "8081:8080"
+    command: webserver
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - app_net
+
+  # This service runs the Airflow scheduler
+  airflow-scheduler:
+    image: *airflow-image
+    container_name: airflow-scheduler
+    restart: always
+    depends_on:
+      airflow-webserver:
+        condition: service_healthy
+    environment:
+      <<: *airflow-common-environment
+      AIRFLOW_CONN_OPENMETADATA_DEFAULT: '{{ var.value.AIRFLOW_CONN_OPENMETADATA_DEFAULT }}'
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./dbt/postgresdbt:/dbt
+    command: scheduler
+    networks:
+      - app_net
+
+  # This service runs the Airflow workers that execute tasks
+  airflow-worker:
+    image: *airflow-image
+    container_name: airflow-worker
+    restart: always
+    depends_on:
+      airflow-scheduler:
+        condition: service_started
+    environment:
+      <<: *airflow-common-environment
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./dbt/postgresdbt:/dbt
+    command: celery worker
+    networks:
+      - app_net
+
+  # This service handles the custom OM bot setup.
+  airflow-setup:
+    image: *airflow-image
+    container_name: airflow-setup
+    depends_on:
+      airflow-scheduler:
+        condition: service_started
+      openmetadata-server:
+        condition: service_healthy
+    environment:
+      <<: *airflow-common-environment
+      OM_SERVER_URL: http://openmetadata-server:8585
+      OM_ADMIN_USER: admin@open-metadata.org
+      OM_ADMIN_PASSWORD: admin
+      OM_BOT_NAME: airflow-bot
+      OM_BOT_PASSWORD: airflow-bot
+    volumes:
+      - ./scripts/setup-om-connection.sh:/setup-om-connection.sh
+    entrypoint: /bin/bash
+    command: /setup-om-connection.sh
+    networks:
+      - app_net

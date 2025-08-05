@@ -1,0 +1,67 @@
+# cubes/snowflake_customers.yml
+cubes:
+  - name: SnowflakeCustomers
+    sql: SELECT *, 'Snowflake' as source_database FROM snowflake.trino.customers
+    
+    dimensions:
+      - name: sourceDatabase
+        sql: source_database
+        type: string
+        title: Source Database
+        
+      - name: customerId
+        sql: customer_id
+        type: number
+        primary_key: true
+        title: Customer ID
+        
+      - name: customerName
+        sql: customer_name
+        type: string
+        title: Customer Name
+        
+      - name: email
+        sql: email
+        type: string
+        title: Email Address
+        
+      - name: phone
+        sql: phone
+        type: string
+        title: Phone Number
+        
+      - name: city
+        sql: city
+        type: string
+        title: City
+        
+      - name: state
+        sql: state
+        type: string
+        title: State
+        
+      - name: zipCode
+        sql: zip_code
+        type: string
+        title: ZIP Code
+        
+      - name: registrationDate
+        sql: registration_date
+        type: time
+        title: Registration Date
+    
+    measures:
+      - name: count
+        type: count
+        title: Snowflake Customer Count
+        description: Number of customers in Snowflake
+        
+      - name: uniqueStates
+        sql: state
+        type: count_distinct
+        title: Unique States (Snowflake)
+        
+      - name: uniqueCities
+        sql: city
+        type: count_distinct
+        title: Unique Cities (Snowflake)

@@ -1,0 +1,9 @@
+# Base image with just the Python deps
+FROM apache/airflow:2.10.5
+
+COPY requirements-airflow.txt .
+COPY constraints_new.txt .
+
+
+RUN pip install --no-cache-dir --prefer-binary -r requirements-airflow.txt -c constraints_new.txt
+
