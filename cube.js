@@ -9,8 +9,9 @@ module.exports = {
     host: process.env.CUBEJS_DB_HOST || 'trino-coordinator',
     port: parseInt(process.env.CUBEJS_DB_PORT) || 8080,
     catalog: process.env.CUBEJS_DB_PRESTO_CATALOG || 'postgresql',
-    schema: process.env.CUBEJS_DB_NAME || 'public',
-    user: process.env.CUBEJS_DB_USER || 'admin'
+    schema: process.env.CUBEJS_DB_SCHEMA || 'public',
+    user: process.env.CUBEJS_DB_USER || 'admin',
+    password: process.env.CUBEJS_DB_PASS || 'admin'
   }),
 
  

@@ -466,7 +466,7 @@
             showLoading();
             
             // Make actual API call to Python backend
-            fetch('http://localhost:5000/api/query', {
+            fetch('http://localhost:5001/api/query', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -486,7 +486,7 @@
             })
             .catch(error => {
                 console.error('Error:', error);
-                showError('Failed to connect to API backend. Make sure the Python API is running on http://localhost:5000');
+                showError('Failed to connect to API backend. Make sure the Python API is running on http://localhost:5001');
             });
         }
 
@@ -568,14 +568,14 @@
         // Check connection status on page load
         function checkConnectionStatus() {
             // Test API backend connection
-            fetch('http://localhost:5000/api/health')
+            fetch('http://localhost:5001/api/health')
                 .then(response => response.json())
                 .then(data => {
                     if (data.status === 'healthy') {
                         document.getElementById('connectionStatus').textContent = 'Ready';
                         
                         // Test Snowflake connection specifically
-                        return fetch('http://localhost:5000/api/test-connection/snowflake', {
+                        return fetch('http://localhost:5001/api/test-connection/snowflake', {
                             method: 'POST'
                         });
                     }

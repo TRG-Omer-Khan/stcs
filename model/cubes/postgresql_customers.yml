@@ -1,7 +1,7 @@
 # cubes/postgresql_customers.yml
 cubes:
   - name: PostgreSQLCustomers
-    sql: SELECT *, 'PostgreSQL' as source_database FROM postgresql.testdb.customers
+    sql: SELECT *, 'PostgreSQL' as source_database FROM postgresql.public.customers
     
     dimensions:
       - name: sourceDatabase

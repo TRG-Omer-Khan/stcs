@@ -41,7 +41,7 @@ A comprehensive data analytics testing and exploration platform that demonstrate
 - **Frontend**: HTML/JS with Chart.js
 - **Containerization**: Docker Compose v2
 - **Databases**: PostgreSQL, Snowflake
-- **Orchestration**: OpenMetadata, Airflow
+- **Analytics**: Cube.js semantic layer
 - **BI Integration**: Tableau Public (planned)
 
 ## Project Scope

@@ -159,16 +159,31 @@ Examples:
         """Process natural language question into Cube query"""
         try:
             # Get fresh semantic model
+            logger.info("Fetching semantic model from Cube.js...")
             semantic_model = await self.semantic_manager.get_semantic_model()
             if not semantic_model:
                 raise Exception("Could not fetch semantic model")
             
+            logger.info(f"Semantic model fetched successfully. Found {len(semantic_model.get('cubes', []))} cubes.")
+            
             # Create Gemini prompt
+            logger.info("Creating Gemini prompt...")
             prompt = self.create_gemini_prompt(semantic_model, user_question)
             
             # Call Gemini
             logger.info(f"Processing question: {user_question}")
-            response = model.generate_content(prompt)
+            logger.info(f"Sending prompt to Gemini...")
+            try:
+                response = model.generate_content(prompt)
+                logger.info(f"Gemini call successful")
+                
+                # Log Gemini response
+                logger.info(f"Gemini response received:")
+                logger.info(f"Response text: {response.text}")
+                logger.info(f"Response status: {response.prompt_feedback}")
+            except Exception as e:
+                logger.error(f"Gemini call failed: {e}")
+                raise e
             
             # Parse response
             response_text = response.text.strip()
@@ -304,8 +319,12 @@ def execute_nl_query():
         
         cube_query = nl_result['data']['cubeQuery']
         
+        # Log the generated cube query
+        logger.info(f"Generated cube query: {json.dumps(cube_query, indent=2)}")
+        
         # Step 2: Execute Cube query with polling
         try:
+            logger.info(f"Sending query to Cube.js at: {CUBE_API_URL}/load")
             cube_response = requests.post(
                 f"{CUBE_API_URL}/load",
                 json={'query': cube_query},
@@ -314,6 +333,10 @@ def execute_nl_query():
             )
             cube_response.raise_for_status()
             cube_data = cube_response.json()
+            
+            # Log Cube.js response
+            logger.info(f"Cube.js response status: {cube_response.status_code}")
+            logger.info(f"Cube.js response: {json.dumps(cube_data, indent=2)}")
             
             # Handle "Continue wait" responses
             if cube_data.get('error') == 'Continue wait':

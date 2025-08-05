@@ -22,8 +22,3 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO testdb_role;
-  -- Enable the pg_stat_statements extension required by OpenMetadata
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
-
--- Grant usage permission on the extension's view to our application user/role
-GRANT SELECT ON pg_stat_statements TO testdb_role;

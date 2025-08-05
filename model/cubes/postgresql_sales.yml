@@ -1,7 +1,7 @@
 # cubes/postgresql_sales.yml
 cubes:
   - name: PostgreSQLSales
-    sql: SELECT *, 'PostgreSQL' as source_database FROM postgresql.testdb.sales
+    sql: SELECT *, 'PostgreSQL' as source_database FROM postgresql.public.sales
     
     joins:
       - name: PostgreSQLCustomers

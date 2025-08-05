@@ -11,7 +11,7 @@ Create a comprehensive data analytics testing and exploration platform that demo
 - **Semantic Layer**: Business-friendly data models via Cube.js
 - **AI-Powered Analytics**: Natural language query interface using Google Gemini
 - **Complete Analytics Workflow**: From raw data to insights with visualization
-- **Service Orchestration**: OpenMetadata and Airflow for data management
+- **Data Analytics**: Cube.js semantic layer for business insights
 
 ## Target Users
 
@@ -27,14 +27,14 @@ Create a comprehensive data analytics testing and exploration platform that demo
 - **Semantic Layer Development**: Build and test business metrics
 - **AI Integration**: Test natural language to SQL conversion
 - **BI Tool Integration**: Connect external tools via APIs
-- **Workflow Orchestration**: Manage data pipelines with Airflow
-- **Metadata Management**: Track data lineage with OpenMetadata
+
+- **Semantic Layer**: Cube.js for business-friendly data models
 
 ## Product Features
 
 ### Core Platform Features ✅
-- **Unified Service Management**: Single `manage.sh` script for all operations
-- **Service Profiles**: Dynamic startup (core, data-platform, openmetadata, orchestration, ai-services)
+- **Direct Service Management**: Docker Compose commands for all operations
+- **Service Management**: Direct Docker Compose commands
 - **Health Monitoring**: All services monitored with health checks
 - **Network Configuration**: Proper service discovery and communication
 
@@ -57,24 +57,23 @@ Create a comprehensive data analytics testing and exploration platform that demo
 - **Chat Interface**: Conversational data exploration
 
 ### Orchestration Features ✅
-- **OpenMetadata**: Comprehensive metadata management
-- **Airflow**: Workflow orchestration and scheduling
+- **Cube.js**: Analytics and semantic layer
 - **Data Ingestion**: Automated data pipeline management
 - **Service Health**: Monitoring and alerting capabilities
 
 ### Interface Features ✅
 - **Web Frontend**: React-based dashboard (port 3000)
-- **Chat UI**: AI-powered natural language interface (port 7000)
+- **Chat UI**: AI-powered natural language interface (port 7001)
 - **Cube.js Playground**: Interactive query builder (port 4000)
-- **OpenMetadata UI**: Metadata management (port 8585)
-- **Airflow UI**: Workflow orchestration (port 8081)
+- **Cube.js Dashboard**: Analytics interface (port 3001)
+- **Trino Frontend**: Query interface (port 3000)
 
 ## User Experience Goals
 
 ### Simplicity
-- **One-Command Setup**: `./manage.sh start all`
-- **Service Profiles**: Start only what you need
-- **Unified Management**: Single script for all operations
+- **One-Command Setup**: `docker compose up -d`
+
+- **Direct Management**: Docker Compose commands for all operations
 - **Health Monitoring**: Clear status indicators
 
 ### Accessibility
@@ -147,7 +146,7 @@ Create a comprehensive data analytics testing and exploration platform that demo
 - **Data Federation**: PostgreSQL and Snowflake connected via Trino
 - **Semantic Layer**: Cube.js with 6 operational cubes
 - **AI Integration**: Natural language processing with Gemini
-- **Service Orchestration**: OpenMetadata and Airflow operational
+- **Data Analytics**: Cube.js semantic layer operational
 - **Multiple Interfaces**: Web, chat, API, and management UIs
 
 ### Next Phase: Platform Optimization
@@ -159,7 +158,7 @@ Create a comprehensive data analytics testing and exploration platform that demo
 ## Competitive Advantages
 
 ### Technical Advantages
-- **Unified Platform**: Single Docker Compose setup with service profiles
+- **Unified Platform**: Single Docker Compose setup
 - **Multi-Source Federation**: Real-time cross-source data queries
 - **AI Integration**: Natural language to SQL conversion
 - **Modern Stack**: Latest versions of all components
@@ -206,7 +205,7 @@ Create a comprehensive data analytics testing and exploration platform that demo
 
 ### Initial Setup
 1. **Clone Repository**: `git clone <repository-url>`
-2. **Start Core Services**: `./manage.sh start core`
+2. **Start Core Services**: `docker compose up -d postgresql trino`
 3. **Verify Health**: All services show healthy status
 4. **Access Interfaces**: Web frontend, chat UI, and APIs available
 
@@ -217,13 +216,13 @@ Create a comprehensive data analytics testing and exploration platform that demo
 4. **Cross-Source Analysis**: Compare data across PostgreSQL and Snowflake
 
 ### Advanced Usage
-1. **Workflow Orchestration**: Use Airflow for data pipelines
-2. **Metadata Management**: Track data lineage with OpenMetadata
+1. **Data Transformation**: Use DBT for data modeling
+2. **Semantic Layer**: Leverage Cube.js for business analytics
 3. **API Integration**: Build custom applications using REST APIs
 4. **BI Tool Connection**: Connect external tools via Cube.js SQL API
 
 ### Platform Management
 1. **Service Monitoring**: Check health status of all services
-2. **Dynamic Management**: Start/stop services using profiles
+2. **Direct Management**: Start/stop services using Docker Compose
 3. **Log Analysis**: Review logs for troubleshooting
 4. **Configuration**: Modify settings and environment variables 

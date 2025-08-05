@@ -1,5 +1,0 @@
-apache-airflow-providers-postgres
-protobuf==4.25.3
-apache-airflow==2.10.5
-apache-airflow-providers-postgres==5.11.1
-openmetadata-ingestion[airflow,postgres]==1.7.2
