@@ -2,3 +2,7 @@
 .cursor/
 logs/
 
+# Environment files
+.env
+*.env
+
