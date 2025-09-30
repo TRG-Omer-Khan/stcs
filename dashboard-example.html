@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .chart-container { background: #f5f5f5; padding: 20px; border-radius: 8px; }
+        h1 { color: #333; }
+    </style>
+</head>
+<body>
+    <h1>Sales Analytics Dashboard</h1>
+    <div class="dashboard">
+        <div class="chart-container">
+            <canvas id="salesChart"></canvas>
+        </div>
+        <div class="chart-container">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+    // Fetch data from Cube.js API
+    async function fetchCubeData(query) {
+        const response = await fetch('http://localhost:4000/cubejs-api/v1/load', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query })
+        });
+        return await response.json();
+    }
+
+    // Sales Trend Chart
+    fetchCubeData({
+        measures: ['PostgreSQLSales.totalSales'],
+        timeDimensions: [{
+            dimension: 'PostgreSQLSales.saleDate',
+            granularity: 'month'
+        }]
+    }).then(result => {
+        new Chart(document.getElementById('salesChart'), {
+            type: 'line',
+            data: {
+                labels: result.data.map(row => row['PostgreSQLSales.saleDate']),
+                datasets: [{
+                    label: 'Monthly Sales',
+                    data: result.data.map(row => row['PostgreSQLSales.totalSales']),
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1
+                }]
+            }
+        });
+    });
+
+    // Category Distribution
+    fetchCubeData({
+        measures: ['PostgreSQLSales.totalSales'],
+        dimensions: ['PostgreSQLSales.category']
+    }).then(result => {
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'pie',
+            data: {
+                labels: result.data.map(row => row['PostgreSQLSales.category']),
+                datasets: [{
+                    data: result.data.map(row => row['PostgreSQLSales.totalSales']),
+                    backgroundColor: [
+                        'rgba(255, 99, 132, 0.2)',
+                        'rgba(54, 162, 235, 0.2)',
+                        'rgba(255, 206, 86, 0.2)',
+                        'rgba(75, 192, 192, 0.2)'
+                    ]
+                }]
+            }
+        });
+    });
+    </script>
+</body>
+</html>

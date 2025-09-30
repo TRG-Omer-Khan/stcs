@@ -1,0 +1,149 @@
+# Cross-Database Comparison Models
+cubes:
+  # PostgreSQL vs Snowflake Sales Comparison
+  - name: SalesComparison
+    sql: |
+      SELECT
+        'PostgreSQL' as data_source,
+        region,
+        category,
+        SUM(total_amount) as total_sales,
+        COUNT(*) as transaction_count,
+        AVG(total_amount) as avg_transaction_value
+      FROM postgresql.public.sales
+      GROUP BY region, category
+
+      UNION ALL
+
+      SELECT
+        'Snowflake' as data_source,
+        sales_region as region,
+        product_category as category,
+        SUM(revenue) as total_sales,
+        COUNT(*) as transaction_count,
+        AVG(revenue) as avg_transaction_value
+      FROM snowflake.analytics.sales_summary
+      GROUP BY sales_region, product_category
+
+    dimensions:
+      - name: dataSource
+        sql: data_source
+        type: string
+        title: Data Source
+
+      - name: region
+        sql: region
+        type: string
+        title: Region
+
+      - name: category
+        sql: category
+        type: string
+        title: Category
+
+      - name: sourceRegion
+        sql: "{CUBE}.data_source || ' - ' || {CUBE}.region"
+        type: string
+        title: Source & Region
+
+    measures:
+      - name: totalSales
+        sql: total_sales
+        type: sum
+        title: Total Sales
+        format: currency
+
+      - name: transactionCount
+        sql: transaction_count
+        type: sum
+        title: Transaction Count
+
+      - name: avgTransactionValue
+        sql: total_sales / NULLIF(transaction_count, 0)
+        type: avg
+        title: Avg Transaction Value
+        format: currency
+
+      - name: postgresqlSales
+        type: sum
+        sql: total_sales
+        title: PostgreSQL Sales
+        filters:
+          - sql: "{CUBE}.data_source = 'PostgreSQL'"
+
+      - name: snowflakeSales
+        type: sum
+        sql: total_sales
+        title: Snowflake Sales
+        filters:
+          - sql: "{CUBE}.data_source = 'Snowflake'"
+
+      - name: salesDifference
+        type: number
+        sql: |
+          (SUM(CASE WHEN data_source = 'Snowflake' THEN total_sales ELSE 0 END) -
+           SUM(CASE WHEN data_source = 'PostgreSQL' THEN total_sales ELSE 0 END))
+        title: Sales Difference (SF - PG)
+        format: currency
+
+  # Performance Metrics Comparison
+  - name: DataSourcePerformance
+    sql: |
+      SELECT
+        data_source,
+        COUNT(DISTINCT region) as unique_regions,
+        COUNT(DISTINCT category) as unique_categories,
+        SUM(total_sales) as total_revenue,
+        AVG(avg_transaction_value) as overall_avg_value
+      FROM (
+        SELECT
+          'PostgreSQL' as data_source,
+          region,
+          category,
+          SUM(total_amount) as total_sales,
+          AVG(total_amount) as avg_transaction_value
+        FROM postgresql.public.sales
+        GROUP BY region, category
+
+        UNION ALL
+
+        SELECT
+          'Snowflake' as data_source,
+          sales_region as region,
+          product_category as category,
+          SUM(revenue) as total_sales,
+          AVG(revenue) as avg_transaction_value
+        FROM snowflake.analytics.sales_summary
+        GROUP BY sales_region, product_category
+      ) combined
+      GROUP BY data_source
+
+    dimensions:
+      - name: dataSource
+        sql: data_source
+        type: string
+        title: Data Source
+        primary_key: true
+
+    measures:
+      - name: uniqueRegions
+        sql: unique_regions
+        type: max
+        title: Unique Regions
+
+      - name: uniqueCategories
+        sql: unique_categories
+        type: max
+        title: Unique Categories
+
+      - name: totalRevenue
+        sql: total_revenue
+        type: max
+        title: Total Revenue
+        format: currency
+
+      - name: avgTransactionValue
+        sql: overall_avg_value
+        type: avg
+        title: Overall Avg Transaction Value
+        format: currency

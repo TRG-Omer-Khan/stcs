@@ -1,0 +1,150 @@
+# Snowflake Analytics Models
+cubes:
+  # Snowflake Customer Analytics
+  - name: SnowflakeCustomerAnalytics
+    sql: |
+      SELECT
+        customer_id,
+        customer_segment,
+        lifetime_value,
+        predicted_churn_score,
+        last_activity_date,
+        'Snowflake' as data_source
+      FROM snowflake.analytics.customer_metrics
+
+    dimensions:
+      - name: customerId
+        sql: customer_id
+        type: number
+        primary_key: true
+
+      - name: customerSegment
+        sql: customer_segment
+        type: string
+        title: Customer Segment
+
+      - name: dataSource
+        sql: data_source
+        type: string
+        title: Data Source
+
+      - name: lastActivityDate
+        sql: last_activity_date
+        type: time
+        title: Last Activity Date
+
+    measures:
+      - name: totalCustomers
+        type: count
+        title: Total Customers (Snowflake)
+
+      - name: avgLifetimeValue
+        sql: lifetime_value
+        type: avg
+        title: Average Lifetime Value
+        format: currency
+
+      - name: highValueCustomers
+        type: count
+        title: High Value Customers
+        filters:
+          - sql: "{CUBE}.lifetime_value > 5000"
+
+      - name: churnRisk
+        type: count
+        title: Churn Risk Customers
+        filters:
+          - sql: "{CUBE}.predicted_churn_score > 0.7"
+
+  # Cross-Database Customer 360 View
+  - name: UnifiedCustomerView
+    sql: |
+      SELECT
+        pg.customer_id,
+        pg.customer_name,
+        pg.email,
+        pg.city,
+        pg.state,
+        pg.registration_date,
+        sf.lifetime_value,
+        sf.predicted_churn_score,
+        sf.customer_segment,
+        COALESCE(sales_count.total_orders, 0) as total_orders,
+        COALESCE(sales_count.total_spent, 0) as total_spent
+      FROM postgresql.public.customers pg
+      LEFT JOIN snowflake.analytics.customer_metrics sf
+        ON pg.customer_id = sf.customer_id
+      LEFT JOIN (
+        SELECT
+          customer_id,
+          COUNT(*) as total_orders,
+          SUM(total_amount) as total_spent
+        FROM postgresql.public.sales
+        GROUP BY customer_id
+      ) sales_count ON pg.customer_id = sales_count.customer_id
+
+    dimensions:
+      - name: customerId
+        sql: customer_id
+        type: number
+        primary_key: true
+
+      - name: customerName
+        sql: customer_name
+        type: string
+        title: Customer Name
+
+      - name: email
+        sql: email
+        type: string
+        title: Email
+
+      - name: location
+        sql: "{CUBE}.city || ', ' || {CUBE}.state"
+        type: string
+        title: Location
+
+      - name: segment
+        sql: customer_segment
+        type: string
+        title: Customer Segment
+
+      - name: riskCategory
+        sql: |
+          CASE
+            WHEN predicted_churn_score > 0.8 THEN 'High Risk'
+            WHEN predicted_churn_score > 0.5 THEN 'Medium Risk'
+            WHEN predicted_churn_score > 0.2 THEN 'Low Risk'
+            ELSE 'Stable'
+          END
+        type: string
+        title: Churn Risk Category
+
+    measures:
+      - name: count
+        type: count
+        title: Total Customers
+
+      - name: avgLifetimeValue
+        sql: lifetime_value
+        type: avg
+        title: Avg Lifetime Value
+        format: currency
+
+      - name: totalRevenue
+        sql: total_spent
+        type: sum
+        title: Total Revenue
+        format: currency
+
+      - name: avgOrderValue
+        sql: total_spent / NULLIF(total_orders, 0)
+        type: avg
+        title: Avg Order Value
+        format: currency
+
+      - name: highRiskCustomers
+        type: count
+        title: High Risk Customers
+        filters:
+          - sql: "{CUBE}.predicted_churn_score > 0.7"
